@@ -87,6 +87,27 @@ verify extension availability at `INIT`, never assume it.
 
 ---
 
+## Architecture diagram
+
+```text
+ pg_cron: main loop (only one)          pg_cron: executioner per kind
+        │                                      │
+        ▼                                      ▼
+ ┌──────────────────────────────┐   ┌─────────────────────────────┐
+ │ advisory lock ─▶ reap ─▶     │   │ SKIP LOCKED claim (batch)   │
+ │ readiness ─▶ retries ─▶ emit │   │ timeout from event_configs  │
+ └──────────────────────────────┘   └─────────────────────────────┘
+        │  event_queue (+dependencies/configs, RLS-locked)
+        └──────────────┬───────────────┘
+                       ▼
+        ├─ PL/pgSQL function (subtransaction isolation)
+        └─ Edge Function via pg_net (Vault service bearer)
+                       └─▶ completion callback / RPC write-back
+  Free Tier: pause/resume safe (idempotent emit + reaper catch-up)
+```
+
+---
+
 ## Requirements
 
 - Any agent capable of loading a system prompt (or the `skills` CLI).
